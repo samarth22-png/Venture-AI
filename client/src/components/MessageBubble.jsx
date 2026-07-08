@@ -52,39 +52,46 @@ const markdownComponents = {
     </li>
   ),
 
-  // Inline code
-  code: ({ inline, className, children, ...props }) => {
-    if (inline) {
+  // Inline vs block code — react-markdown v10 no longer passes `inline` prop.
+  // Detect block code by checking if the parent element is a <pre>.
+  code: ({ node, className, children, ...props }) => {
+    const isBlock = node?.tagName === "code" && node?.position?.start?.line !== node?.position?.end?.line;
+    const language = className?.replace("language-", "") || "";
+
+    // Heuristic: if className has a language tag, it came from a fenced block
+    if (className || isBlock) {
       return (
-        <code
-          className="bg-surface-800 border border-surface-700/60 px-1.5 py-0.5 rounded text-[11px] font-mono text-primary-300"
-          {...props}
-        >
-          {children}
-        </code>
+        <div className="my-2 rounded-xl overflow-hidden border border-surface-700/40">
+          <div className="flex items-center justify-between bg-surface-800/80 px-3 py-1.5 border-b border-surface-700/40">
+            <span className="text-[9px] font-bold text-surface-400 uppercase tracking-widest">
+              {language || "code"}
+            </span>
+            <div className="flex gap-1">
+              <div className="w-2 h-2 rounded-full bg-accent-rose/50" />
+              <div className="w-2 h-2 rounded-full bg-amber-400/50" />
+              <div className="w-2 h-2 rounded-full bg-accent-cyan/50" />
+            </div>
+          </div>
+          <pre className="bg-surface-900/80 p-3 overflow-x-auto">
+            <code className="text-[11px] font-mono text-surface-200 leading-relaxed">
+              {children}
+            </code>
+          </pre>
+        </div>
       );
     }
-    // Block code
+
+    // Inline code
     return (
-      <div className="my-2 rounded-xl overflow-hidden border border-surface-700/40">
-        <div className="flex items-center justify-between bg-surface-800/80 px-3 py-1.5 border-b border-surface-700/40">
-          <span className="text-[9px] font-bold text-surface-400 uppercase tracking-widest">
-            {className?.replace("language-", "") || "code"}
-          </span>
-          <div className="flex gap-1">
-            <div className="w-2 h-2 rounded-full bg-accent-rose/50" />
-            <div className="w-2 h-2 rounded-full bg-amber-400/50" />
-            <div className="w-2 h-2 rounded-full bg-accent-cyan/50" />
-          </div>
-        </div>
-        <pre className="bg-surface-900/80 p-3 overflow-x-auto">
-          <code className="text-[11px] font-mono text-surface-200 leading-relaxed">
-            {children}
-          </code>
-        </pre>
-      </div>
+      <code
+        className="bg-surface-800 border border-surface-700/60 px-1.5 py-0.5 rounded text-[11px] font-mono text-primary-300"
+        {...props}
+      >
+        {children}
+      </code>
     );
   },
+
 
   // Block quote
   blockquote: ({ children }) => (

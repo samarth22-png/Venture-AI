@@ -1,6 +1,6 @@
 const startupService = require("../services/startupService");
-const reportService = require("../services/reportService");
 const { regenerateAnalysis } = require("../services/startupService");
+const reportService = require("../services/reportService");
 
 /**
  * Create a startup and generate AI analysis.
