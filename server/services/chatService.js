@@ -27,15 +27,8 @@ const sendMessage = async (startupId, userId, messageContent) => {
     throw new Error("Startup not found or unauthorized");
   }
 
-  // 2. Load previous conversation or create a new one
-  let chat = await Chat.findOne({ startupId, userId });
-  if (!chat) {
-    chat = new Chat({
-      userId,
-      startupId,
-      messages: [],
-    });
-  }
+  // 2. Load previous conversation history for prompt context
+  const chat = await Chat.findOne({ startupId, userId }).lean();
 
   // 3. Build contextual prompt
   const genAI = getGenAI();
@@ -100,7 +93,7 @@ Previously Generated AI Analysis Report:
 `;
 
       // Get chat history, limited to recent messages
-      const recentHistory = chat.messages.slice(-MAX_HISTORY_MESSAGES);
+      const recentHistory = chat ? chat.messages.slice(-MAX_HISTORY_MESSAGES) : [];
       let historyText = "";
       if (recentHistory.length > 0) {
         historyText = recentHistory
@@ -144,23 +137,41 @@ Advisor Response:`;
     }
   }
 
-  // 4. Save both user and assistant responses to conversation history after successful API call
-  chat.messages.push({
-    role: "user",
-    content: cleanMessage,
-    timestamp: new Date(),
-  });
-  chat.messages.push({
-    role: "assistant",
-    content: assistantContent,
-    timestamp: new Date(),
-  });
-  await chat.save();
+  // 4. Save both user and assistant responses to conversation history atomically
+  let updatedChat;
+  const updateQuery = {
+    $push: {
+      messages: {
+        $each: [
+          { role: "user", content: cleanMessage, timestamp: new Date() },
+          { role: "assistant", content: assistantContent, timestamp: new Date() }
+        ]
+      }
+    }
+  };
+
+  try {
+    updatedChat = await Chat.findOneAndUpdate(
+      { startupId, userId },
+      updateQuery,
+      { new: true, upsert: true }
+    );
+  } catch (err) {
+    if (err.code === 11000) {
+      updatedChat = await Chat.findOneAndUpdate(
+        { startupId, userId },
+        updateQuery,
+        { new: true, upsert: true }
+      );
+    } else {
+      throw err;
+    }
+  }
 
   // 5. Return the updated chat session details
   return {
-    chatId: chat._id,
-    message: chat.messages[chat.messages.length - 1],
+    chatId: updatedChat._id,
+    message: updatedChat.messages[updatedChat.messages.length - 1],
   };
 };
 
@@ -365,15 +376,8 @@ const streamMessage = async (startupId, userId, messageContent, onChunkCallback)
     throw new Error("Startup not found or unauthorized");
   }
 
-  // 2. Load or create chat
-  let chat = await Chat.findOne({ startupId, userId });
-  if (!chat) {
-    chat = new Chat({
-      userId,
-      startupId,
-      messages: [],
-    });
-  }
+  // 2. Load previous conversation history for prompt context
+  const chat = await Chat.findOne({ startupId, userId }).lean();
 
   let assistantContent = "";
   const genAI = getGenAI();
@@ -410,7 +414,7 @@ Previously Generated AI Analysis Report:
 `;
 
   // Get chat history, limited to recent messages
-  const recentHistory = chat.messages.slice(-MAX_HISTORY_MESSAGES);
+  const recentHistory = chat ? chat.messages.slice(-MAX_HISTORY_MESSAGES) : [];
   let historyText = "";
   if (recentHistory.length > 0) {
     historyText = recentHistory
@@ -509,23 +513,41 @@ Advisor Response:`;
     }
   }
 
-  // 4. Save both user and assistant responses to conversation history after successful stream completions
-  chat.messages.push({
-    role: "user",
-    content: cleanMessage,
-    timestamp: new Date(),
-  });
-  chat.messages.push({
-    role: "assistant",
-    content: assistantContent,
-    timestamp: new Date(),
-  });
-  await chat.save();
+  // 4. Save both user and assistant responses to conversation history atomically
+  let updatedChat;
+  const updateQuery = {
+    $push: {
+      messages: {
+        $each: [
+          { role: "user", content: cleanMessage, timestamp: new Date() },
+          { role: "assistant", content: assistantContent, timestamp: new Date() }
+        ]
+      }
+    }
+  };
+
+  try {
+    updatedChat = await Chat.findOneAndUpdate(
+      { startupId, userId },
+      updateQuery,
+      { new: true, upsert: true }
+    );
+  } catch (err) {
+    if (err.code === 11000) {
+      updatedChat = await Chat.findOneAndUpdate(
+        { startupId, userId },
+        updateQuery,
+        { new: true, upsert: true }
+      );
+    } else {
+      throw err;
+    }
+  }
 
   // 5. Return updated chat session details
   return {
-    chatId: chat._id,
-    message: chat.messages[chat.messages.length - 1],
+    chatId: updatedChat._id,
+    message: updatedChat.messages[updatedChat.messages.length - 1],
   };
 };
 

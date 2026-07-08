@@ -13,7 +13,7 @@ const genAI = new GoogleGenerativeAI(apiKey);
 
 async function testGemini() {
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
     const result = await model.generateContent("Respond with exactly the word 'HELLOWORLD'.");
     const text = result.response.text().trim();
     if (text.includes("HELLOWORLD")) {
