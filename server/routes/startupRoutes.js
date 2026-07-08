@@ -8,6 +8,7 @@ const {
   getStartupById,
   deleteStartup,
   downloadReport,
+  regenerateStartupAnalysis,
 } = require("../controllers/startupController");
 
 // All routes here are protected by JWT authentication middleware
@@ -24,5 +25,6 @@ router.route("/:id")
   .delete(deleteStartup);
 
 router.get("/:id/report", downloadReport);
+router.post("/:id/regenerate", regenerateStartupAnalysis);
 
 module.exports = router;

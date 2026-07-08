@@ -112,9 +112,53 @@ const deleteStartup = async (startupId, userId) => {
   await Startup.findByIdAndDelete(startupId);
 };
 
+/**
+ * Regenerates the AI analysis for an existing startup, replacing the stored analysis.
+ *
+ * @param {string} startupId - The startup document ID
+ * @param {string} userId - The authenticated user's ID
+ * @returns {Promise<Object>} The updated startup document
+ */
+const regenerateAnalysis = async (startupId, userId) => {
+  const startup = await Startup.findById(startupId);
+
+  if (!startup) {
+    const error = new Error("Startup project not found");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  if (startup.userId.toString() !== userId.toString()) {
+    const error = new Error("Not authorized to regenerate this analysis");
+    error.statusCode = 403;
+    throw error;
+  }
+
+  // Re-run the Gemini analysis with the same startup data
+  const freshAnalysis = await generateAnalysis({
+    startupName: startup.startupName,
+    description: startup.description,
+    industry: startup.industry,
+    country: startup.country,
+    targetAudience: startup.targetAudience,
+    budget: startup.budget,
+    businessStage: startup.businessStage,
+  });
+
+  // Atomically update and return the new document
+  const updated = await Startup.findByIdAndUpdate(
+    startupId,
+    { $set: { analysis: freshAnalysis } },
+    { new: true, lean: true }
+  );
+
+  return updated;
+};
+
 module.exports = {
   createStartupWithAnalysis,
   getUserStartups,
   getStartupById,
   deleteStartup,
+  regenerateAnalysis,
 };

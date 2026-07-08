@@ -1,5 +1,6 @@
 const startupService = require("../services/startupService");
 const reportService = require("../services/reportService");
+const { regenerateAnalysis } = require("../services/startupService");
 
 /**
  * Create a startup and generate AI analysis.
@@ -205,10 +206,51 @@ const downloadReport = async (req, res) => {
   }
 };
 
+/**
+ * Regenerate AI analysis for an existing startup.
+ * POST /api/startups/:id/regenerate
+ */
+const regenerateStartupAnalysis = async (req, res) => {
+  try {
+    const updated = await regenerateAnalysis(req.params.id, req.user._id);
+
+    res.status(200).json({
+      success: true,
+      message: "Startup analysis regenerated successfully",
+      data: { startup: updated },
+    });
+  } catch (error) {
+    console.error("Error regenerating startup analysis:", error);
+
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+        data: null,
+      });
+    }
+
+    if (error.name === "CastError") {
+      return res.status(404).json({
+        success: false,
+        message: "Startup project not found",
+        data: null,
+      });
+    }
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to regenerate analysis. Please try again.",
+      data: null,
+    });
+  }
+};
+
 module.exports = {
   createStartup,
   getStartups,
   getStartupById,
   deleteStartup,
   downloadReport,
+  regenerateStartupAnalysis,
 };

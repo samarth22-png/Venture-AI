@@ -61,6 +61,7 @@ const StartupDetailsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [downloading, setDownloading] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
 
   const fetchStartupDetails = useCallback(async () => {
     try {
@@ -100,6 +101,29 @@ const StartupDetailsPage = () => {
       alert("Failed to delete the startup analysis.");
     }
   }, [id, navigate]);
+
+  const handleRegenerate = useCallback(async () => {
+    if (regenerating || !startup) return;
+    const confirmed = window.confirm(
+      "Regenerate the AI analysis for this startup? This will replace all current analysis data with a fresh Gemini AI report. This cannot be undone."
+    );
+    if (!confirmed) return;
+
+    try {
+      setRegenerating(true);
+      const { data } = await api.post(`/startups/${id}/regenerate`);
+      if (data.success) {
+        setStartup(data.data.startup);
+      } else {
+        alert("Failed to regenerate analysis. Please try again.");
+      }
+    } catch (err) {
+      console.error("Error regenerating analysis:", err);
+      alert(err.response?.data?.message || "Failed to regenerate analysis. Please try again.");
+    } finally {
+      setRegenerating(false);
+    }
+  }, [id, regenerating, startup]);
 
   const handleDownloadPDF = useCallback(async () => {
     if (downloading || !startup) return;
@@ -203,6 +227,26 @@ const StartupDetailsPage = () => {
             </svg>
             Consult AI Advisor
           </Link>
+          <button
+            onClick={handleRegenerate}
+            disabled={regenerating}
+            title="Re-run Gemini AI to generate a fresh analysis report"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-accent-cyan bg-accent-cyan/10 hover:bg-accent-cyan/20 rounded-xl transition-all border border-accent-cyan/20 focus-ring disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          >
+            {regenerating ? (
+              <>
+                <div className="w-3.5 h-3.5 border-2 border-accent-cyan/30 border-t-accent-cyan rounded-full animate-spin" />
+                Regenerating...
+              </>
+            ) : (
+              <>
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                Regenerate
+              </>
+            )}
+          </button>
           <button
             onClick={handleDownloadPDF}
             disabled={downloading}
