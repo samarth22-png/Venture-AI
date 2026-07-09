@@ -1,149 +1,119 @@
-# VentureAI — AI Business Intelligence Platform
+# VentureAI
 
-VentureAI is a production-grade, secure MERN (MongoDB, Express, React, Node) platform integrated with Google Gemini AI. It enables founders and business analysts to evaluate startup pitches, generate VC-grade business analysis, and consult an interactive AI advisor on GTM strategy, financials, and competitors.
+- **What it is:** A full-stack platform that structures startup ideas into actionable business analyses, interactive planning dashboards, and context-aware advisor guidance.
+- **The Problem:** Early-stage founders often have scattered, undocumented assumptions about their target market, pricing strategies, and business model.
+- **The Solution:** VentureAI consolidates these inputs into a single dashboard containing structured analyses, numeric charts, and an interactive chat advisor.
 
----
+## Why I built it
 
-## Technical Stack & Architecture
+- **Scattered workflow:** Researching ideas typically involves switching constantly between search results, document editors, spreadsheets, and generic AI prompts.
+- **Context decay:** Standard AI chat models frequently lose track of specific business details or require constant copy-pasting of context.
+- **Unified dashboard:** I wanted a central hub where a founder describes their business once, receives immediate SWOT and competitor audits, and can chat with an advisor that retains all business parameters.
 
-### Frontend
-- **Framework**: React 19 + Vite 8 (with code splitting and lazy loading)
-- **Styling**: Tailwind CSS v4
-- **State & Context**: Context API (with optimized memoization to prevent rendering bottlenecks)
-- **HTTP Client**: Axios (configured with request timeout and auto-redirect response interceptors)
+## What it does
 
-### Backend
-- **Framework**: Node.js + Express (standardized service layer pattern)
-- **Database**: MongoDB Atlas (Mongoose) with query optimization and compound indexing
-- **AI Integration**: Google Gemini 1.5 Flash (with resilient exponential backoff retry and prompt limits)
-- **Security**: Helmet, express-rate-limit, input sanitization, JWT cookies
+- **Automated Startup Analysis:** Submits startup descriptions to Google Gemini and returns structured analyses covering market trends, target audience demographics, business models, SWOT analysis, and competitors.
+- **Interactive AI Advisor:** A context-aware chatbot trained on the specific details, budget, and business stage of the selected startup.
+- **Server-Sent Events (SSE) Streaming:** Streams chat advisor responses token-by-token for a fast, responsive user interface.
+- **Interactive Analytics:** Generates startup readiness scores, risk distributions, and budget allocation charts using Recharts.
+- **Downloadable Reports:** Generates professional, clean PDF reports of the generated business analyses using PDFKit.
+- **Persistence & History:** Stores startup projects and chat histories securely in MongoDB, keeping data preserved across server restarts.
 
----
+## Tech stack
 
-## Directory Structure
+| Layer | Technology |
+|---|---|
+| **Frontend** | React 19, Vite 8, Vanilla CSS |
+| **Backend** | Node.js, Express.js |
+| **Database** | MongoDB, Mongoose |
+| **AI Integration** | Google Gemini API (gemini-2.5-flash & gemini-1.5-flash) |
+| **Streaming** | Server-Sent Events (SSE) |
+| **Authentication** | JWT, httpOnly cookies, Google OAuth |
+| **Analytics** | Recharts |
+| **Reports** | PDFKit |
+| **Security** | Helmet, express-rate-limit, express-validator |
+
+## How it works
+
+1. **Profile Creation:** The user submits a startup profile detailing their name, target audience, budget, industry, and description.
+2. **AI Analysis:** The backend sends this context to Gemini with strict JSON schema instructions, returning a detailed business overview.
+3. **Mongoose Storage:** The backend validates and sanitizes the response, saving the startup and structured analysis to MongoDB.
+4. **Analytics Extraction:** The frontend parses the structured data to render readiness indicators, risk categorization, and budget charts.
+5. **Contextual Chat:** The AI Advisor retrieves the startup details and previous conversation history, streaming responses through SSE.
+
+## Engineering highlights
+
+- **Atomic Message Appends:** Replaced document-level `.save()` calls with atomic MongoDB `findOneAndUpdate` updates using `$push` and `$each`. This prevents duplicate messages and key write conflicts under concurrent requests.
+- **V10 Markdown Integration:** Integrated `react-markdown` and `remark-gfm` for chat rendering, configuring custom AST node parsers to cleanly render bullet points, lists, bold text, and code blocks.
+- **Sliding History Window:** Configured the advisor to pass only the last 20 messages of chat history to the Gemini API, maintaining low response latency and preventing prompt token overflow.
+- **Project-Scoped Chat Isolation:** Built strict multi-tenant route checks to ensure users can only query or write to chat histories linked to startups they own.
+- **Robust Schema Normalization:** Implemented a backend sanitization layer that intercepts Gemini JSON outputs, replacing empty arrays or missing properties with default schema values before writing to MongoDB.
+- **Dynamic PDF Rendering:** Constructed a custom PDFKit generator featuring automated text wrapping, page height calculations, page breaks, and safe string sanitization to handle unicode characters.
+
+## Project structure
 
 ```
-VentureAi/
-├── client/                   # React + Vite Frontend
+VentureAI/
+├── client/
 │   ├── src/
-│   │   ├── components/       # SWOTCard, AnalysisCard, LoadingSpinner, MessageBubble, ChatInput
-│   │   ├── context/          # AuthContext, ThemeContext (Memoized providers)
-│   │   ├── layouts/          # DashboardLayout
-│   │   ├── pages/            # Dashboard, CreateStartup, StartupDetails, ChatPage, Login, Signup
-│   │   ├── services/         # Axios client with interceptors
-│   │   └── App.jsx           # Routing & lazy page imports
+│   │   ├── components/       # MessageBubble, SWOTCard, Navbar, StartupForm
+│   │   ├── context/          # AuthContext, ThemeContext
+│   │   ├── pages/            # DashboardPage, StartupDetailsPage, ChatPage
+│   │   └── App.jsx           # App routes and layout entry
 │   └── vite.config.js
-│
-├── server/                   # Express.js Backend (MVC Service architecture)
-│   ├── config/db.js          # Database connection
-│   ├── controllers/          # Thin controllers delegating to service layers
-│   ├── middleware/           # auth, sanitize, validate, rateLimiter
-│   ├── models/               # Indexed schemas (User, Startup, Chat)
-│   ├── routes/               # Express routing with validation chains
-│   ├── services/             # AuthService, StartupService, ChatService, GeminiService
-│   ├── scratch/              # Regression integration testing tools (api_test.js)
-│   └── server.js             # Entry point
-│
+├── server/
+│   ├── config/               # Database connection scripts
+│   ├── controllers/          # Request handlers (auth, startup, chat)
+│   ├── middleware/           # auth, validation, rate limiters
+│   ├── models/               # MongoDB schemas (User, Startup, Chat)
+│   ├── routes/               # Express API endpoints
+│   ├── services/             # AuthService, ChatService, GeminiService, ReportService
+│   └── server.js             # Express app bootstrap
 └── README.md
 ```
 
----
+## Run locally
 
-## API Endpoints
+### 1. Clone the repository
+```bash
+git clone https://github.com/yourusername/VentureAI.git
+cd VentureAI
+```
 
-### Authentication (Rate-limited: 15 req/15 min)
-| Method | Route | Description | Auth |
-|---|---|---|---|
-| POST | `/api/auth/signup` | Create account | Public |
-| POST | `/api/auth/login` | Login with credentials | Public |
-| POST | `/api/auth/google` | Google OAuth Login/Signup | Public |
-| POST | `/api/auth/logout` | Logout (clears cookies) | Protected |
-| GET | `/api/auth/me` | Fetch active user session | Protected |
+### 2. Configure Environment Variables
+Create a `.env` file inside the `server/` directory:
+```env
+PORT=5000
+MONGO_URI=mongodb://localhost:27017/ventureai
+JWT_SECRET=your_jwt_secret_key
+JWT_EXPIRE=7d
+CLIENT_URL=http://localhost:5173
+GEMINI_API_KEY=your_gemini_api_key
+GOOGLE_CLIENT_ID=your_google_client_id
+```
 
-### Startup Analysis
-| Method | Route | Description | Auth |
-|---|---|---|---|
-| POST | `/api/startups` | Create startup and run Gemini analysis | Protected |
-| GET | `/api/startups` | Retrieve user startup list | Protected |
-| GET | `/api/startups/:id` | Get specific startup details | Protected |
-| DELETE | `/api/startups/:id` | Delete project (cascades to chat) | Protected |
+### 3. Install & Start Backend
+```bash
+cd server
+npm install
+npm run dev
+```
 
-### AI Consultant Chat
-| Method | Route | Description | Auth |
-|---|---|---|---|
-| POST | `/api/chats` | Send message and receive advisor response | Protected |
-| GET | `/api/chats/startup/:startupId` | Get conversation history | Protected |
-| DELETE | `/api/chats/:chatId` | Clear entire conversation | Protected |
+### 4. Install & Start Frontend
+```bash
+cd ../client
+npm install
+npm run dev
+```
+Open `http://localhost:5173` in your browser.
 
-### Utilities
-| Method | Route | Description | Auth |
-|---|---|---|---|
-| GET | `/api/health` | Service health status check | Public |
+## Current limitations
 
----
+- **Context Expiry:** The AI advisor relies on a sliding message history window, meaning older context from long conversations is cleared from the prompt memory.
+- **Static Knowledge:** Market dynamics and competitor metrics are generated from the base AI model's training data rather than a live, active search crawler feed.
+- **Monolithic Processing:** The backend runs AI analysis synchronously, which is suited for single-service apps rather than high-volume asynchronous queue architectures.
 
-## Getting Started
+## Author
 
-### Prerequisites
-- Node.js 18+
-- MongoDB Atlas cluster or a running local MongoDB instance
-- Google Gemini API key (optional; runs in fallback mock mode if not provided)
-- Google Cloud Console client ID (optional; runs in mock mode for auth if not provided)
-
-### 1. Setup Backend
-1. Navigate to the server folder:
-   ```bash
-   cd server
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Copy `.env.example` to `.env` and fill in your values:
-   ```bash
-   cp .env.example .env
-   ```
-4. Start development server:
-   ```bash
-   npm run dev
-   ```
-
-### 2. Setup Frontend
-1. Navigate to the client folder:
-   ```bash
-   cd client
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Start frontend dev server:
-   ```bash
-   npm run dev
-   ```
-
-### 3. Running Regression & Integration Tests
-We have built a fully self-contained automated API integration test suite. It boots up the server on an isolated port and leverages `mongodb-memory-server` to spin up a transient, in-memory MongoDB instance (fully isolating test database actions).
-To execute the suite:
-1. Navigate to the root directory.
-2. Run:
-   ```bash
-   node server/scratch/api_test.js
-   ```
-
-To run the security and concurrency stress test suite (validating SQL/NoSQL injection prevention, XSS script sanitization, UTF-8 unicode encoding, and parallel stream load limits):
-1. Navigate to the root directory.
-2. Run:
-   ```bash
-   node server/scratch/advisor_stress_test.js
-   ```
-
----
-
-## Production Security & Optimizations
-- **NoSQL Injection Guard**: Global sanitization middleware recursively strips any request key starting with `$` to avoid operator injection attacks.
-- **Database Indexing**: Added composite index on `{ userId: 1, createdAt: -1 }` for startups and `{ userId: 1, startupId: 1 }` for chat histories to maintain rapid query response times as the dataset scales.
-- **HTTP Hardening**: Helmet integration secures response headers against clickjacking, sniff attacks, and cross-site scripting vulnerabilities.
-- **Gemini Singleton & Retry**: The Gemini generative client is loaded once. Analysis and chat calls utilize an exponential backoff retry mechanism to mitigate transit failures.
-- **Memory Footprint Optimization**: Removed large packages like `mongodb-memory-server` from production dependencies, retaining them purely in `devDependencies`.
-- **Frontend Performance**: Implemented lazy loading for routes and `useMemo`/`useCallback` hook memoization on all main contexts and search operations to prevent component re-render loops.
+**Samarth Agarwal**  
+B.Tech Computer Science Engineering  
