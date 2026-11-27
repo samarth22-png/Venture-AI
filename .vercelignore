@@ -1,0 +1,13 @@
+node_modules/
+client/node_modules/
+server/node_modules/
+client/dist/
+dist/
+.env
+server/.env
+client/.env
+client/.env.local
+server/scratch/
+.git/
+.vscode/
+*.log
